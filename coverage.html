@@ -1,0 +1,382 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>cache: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/adsremedy/countries-api/internal/cache/cache.go (100.0%)</option>
+				
+				<option value="file1">github.com/adsremedy/countries-api/internal/client/restcountries_client.go (100.0%)</option>
+				
+				<option value="file2">github.com/adsremedy/countries-api/internal/handlers/handler.go (100.0%)</option>
+				
+				<option value="file3">github.com/adsremedy/countries-api/internal/routes/routes.go (100.0%)</option>
+				
+				<option value="file4">github.com/adsremedy/countries-api/internal/service/service.go (100.0%)</option>
+				
+				<option value="file5">github.com/adsremedy/countries-api/internal/utils/string.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package cache
+
+import "sync"
+
+// Cache is a simple thread-safe in-memory cache.
+type Cache interface {
+        Get(key string) (interface{}, bool)
+        Set(key string, value interface{})
+}
+
+// InMemory is a very small, safe in-memory cache implementation.
+type InMemory struct {
+        mu    sync.RWMutex
+        items map[string]interface{}
+}
+
+// NewInMemory creates an initialized in-memory cache.
+func NewInMemory() *InMemory <span class="cov8" title="1">{
+        return &amp;InMemory{items: make(map[string]interface{})}
+}</span>
+
+// Get returns a value and true if present.
+func (c *InMemory) Get(key string) (interface{}, bool) <span class="cov8" title="1">{
+        c.mu.RLock()
+        defer c.mu.RUnlock()
+        v, ok := c.items[key]
+        return v, ok
+}</span>
+
+// Set stores a value.
+func (c *InMemory) Set(key string, value interface{}) <span class="cov8" title="1">{
+        c.mu.Lock()
+        defer c.mu.Unlock()
+        c.items[key] = value
+}</span>
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package client
+
+import (
+        "context"
+        "encoding/json"
+        "fmt"
+        "net/http"
+        "time"
+
+        "github.com/adsremedy/countries-api/internal/models"
+)
+
+// RestCountriesClient calls the restcountries API.
+type RestCountriesClient struct {
+        client *http.Client
+        // BaseURL is exported so tests can override the endpoint.
+        BaseURL string
+}
+
+// Searcher is the interface used by the service layer. Exported so it can be mocked.
+type Searcher interface {
+        SearchByName(ctx context.Context, name string) ([]*models.RestCountry, error)
+}
+
+// NewRestCountriesClient creates a client with the given timeout.
+func NewRestCountriesClient(timeout time.Duration) *RestCountriesClient <span class="cov8" title="1">{
+        return &amp;RestCountriesClient{
+                client:  &amp;http.Client{Timeout: timeout},
+                BaseURL: "https://restcountries.com/v3.1",
+        }
+}</span>
+
+// SearchByName queries restcountries and returns mapped models.
+func (r *RestCountriesClient) SearchByName(ctx context.Context, name string) ([]*models.RestCountry, error) <span class="cov8" title="1">{
+        req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/name/%s", r.BaseURL, name), nil)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">q := req.URL.Query()
+        q.Set("fullText", "false")
+        req.URL.RawQuery = q.Encode()
+
+        resp, err := r.client.Do(req)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer resp.Body.Close()
+
+        if resp.StatusCode != http.StatusOK </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("restcountries: status %d", resp.StatusCode)
+        }</span>
+
+        <span class="cov8" title="1">var out []*models.RestCountry
+        if err := json.NewDecoder(resp.Body).Decode(&amp;out); err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">return out, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package handlers
+
+import (
+        "context"
+        "net/http"
+        "time"
+
+        "github.com/gofiber/fiber/v2"
+
+        "github.com/adsremedy/countries-api/internal/constants"
+        "github.com/adsremedy/countries-api/internal/helpers"
+        "github.com/adsremedy/countries-api/internal/service"
+)
+
+// Handler is a small transport layer that depends on the service contract.
+type Handler struct {
+        svc service.Service
+}
+
+// NewHandler accepts the service interface (easier to mock &amp; test).
+func NewHandler(svc service.Service) *Handler <span class="cov8" title="1">{ return &amp;Handler{svc: svc} }</span>
+
+// RegisterRoutes attaches all HTTP routes to the provided app.
+func (h *Handler) RegisterRoutes(app *fiber.App) <span class="cov8" title="1">{
+        api := app.Group(constants.APIBase)
+        api.Get(constants.CountriesBase+constants.CountriesSearch, h.SearchCountry)
+}</span>
+
+func (h *Handler) SearchCountry(c *fiber.Ctx) error <span class="cov8" title="1">{
+        name := c.Query(constants.QueryParamName, "")
+        if name == "" </span><span class="cov8" title="1">{
+                return helpers.JSONError(c, http.StatusBadRequest, "name query required")
+        }</span>
+
+        <span class="cov8" title="1">ctx, cancel := context.WithTimeout(c.Context(), 4*time.Second)
+        defer cancel()
+
+        res, err := h.svc.Search(ctx, name)
+        if err != nil </span><span class="cov8" title="1">{
+                if err == service.ErrNotFound </span><span class="cov8" title="1">{
+                        return helpers.JSONError(c, http.StatusNotFound, "not found")
+                }</span>
+                <span class="cov8" title="1">return helpers.JSONError(c, http.StatusInternalServerError, err.Error())</span>
+        }
+        <span class="cov8" title="1">return c.Status(http.StatusOK).JSON(res)</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package routes
+
+import (
+        "github.com/gofiber/fiber/v2"
+
+        "github.com/adsremedy/countries-api/internal/handlers"
+        "github.com/adsremedy/countries-api/pkg/server"
+)
+
+// Routes composes multiple route registrars into a single server.RouteRegistrar.
+// Add new registrars here when you introduce more transport handlers (metrics, admin, v2, etc.).
+type Routes struct {
+        registrars []server.RouteRegistrar
+}
+
+// New creates a Routes registrar from one or more registrars.
+func New(regs ...server.RouteRegistrar) *Routes <span class="cov8" title="1">{
+        return &amp;Routes{registrars: regs}
+}</span>
+
+// RegisterRoutes implements server.RouteRegistrar by delegating to composed registrars.
+func (r *Routes) RegisterRoutes(app *fiber.App) <span class="cov8" title="1">{
+        for _, reg := range r.registrars </span><span class="cov8" title="1">{
+                reg.RegisterRoutes(app)
+        }</span>
+}
+
+// Convenience: create a Routes registrar from a handlers.Handler instance.
+func NewWithHandler(h *handlers.Handler) *Routes <span class="cov8" title="1">{
+        // handlers.Handler already implements server.RouteRegistrar via RegisterRoutes
+        return New(h)
+}</span>
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package service
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        "strings"
+        "time"
+
+        "github.com/adsremedy/countries-api/internal/cache"
+        clientpkg "github.com/adsremedy/countries-api/internal/client"
+        "github.com/adsremedy/countries-api/internal/models"
+        "github.com/adsremedy/countries-api/internal/utils"
+)
+
+var ErrNotFound = errors.New("country not found")
+
+type CountryService struct {
+        client clientpkg.Searcher
+        cache  cache.Cache
+}
+
+func NewCountryService(c clientpkg.Searcher, cache cache.Cache) *CountryService <span class="cov8" title="1">{
+        return &amp;CountryService{client: c, cache: cache}
+}</span>
+
+// Search looks up a country by name using cache-first strategy.
+func (s *CountryService) Search(ctx context.Context, name string) (*models.Country, error) <span class="cov8" title="1">{
+        name = strings.TrimSpace(name)
+        if name == "" </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("name required")
+        }</span>
+
+        <span class="cov8" title="1">key := utils.CacheKey(name)
+        if v, ok := s.cache.Get(key); ok </span><span class="cov8" title="1">{
+                if c, ok := v.(*models.Country); ok </span><span class="cov8" title="1">{
+                        return c, nil
+                }</span>
+        }
+
+        // call 3rd party with a short timeout derived from ctx
+        <span class="cov8" title="1">ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+        defer cancel()
+
+        res, err := s.client.SearchByName(ctx, name)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("fetch: %w", err)
+        }</span>
+        <span class="cov8" title="1">if len(res) == 0 </span><span class="cov8" title="1">{
+                return nil, ErrNotFound
+        }</span>
+
+        <span class="cov8" title="1">mapped := mapToCountry(res[0])
+        s.cache.Set(key, mapped)
+        return mapped, nil</span>
+}
+
+func mapToCountry(r *models.RestCountry) *models.Country <span class="cov8" title="1">{
+        c := &amp;models.Country{Population: r.Population}
+        if r.Name.Common != "" </span><span class="cov8" title="1">{
+                c.Name = r.Name.Common
+        }</span>
+        <span class="cov8" title="1">if len(r.Capital) &gt; 0 </span><span class="cov8" title="1">{
+                c.Capital = r.Capital[0]
+        }</span>
+        // pick first currency symbol or code
+        <span class="cov8" title="1">for code, cur := range r.Currencies </span><span class="cov8" title="1">{
+                if cur.Symbol != "" </span><span class="cov8" title="1">{
+                        c.Currency = cur.Symbol
+                        break</span>
+                }
+                <span class="cov8" title="1">c.Currency = code</span>
+        }
+        <span class="cov8" title="1">return c</span>
+}
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package utils
+
+import "strings"
+
+// NormalizeName trims and lower-cases a name for consistent cache keys and lookups.
+func NormalizeName(s string) string <span class="cov8" title="1">{
+        return strings.ToLower(strings.TrimSpace(s))
+}</span>
+
+// CacheKey returns a canonical cache key for a country name.
+func CacheKey(name string) string <span class="cov8" title="1">{
+        return "country:search:" + NormalizeName(name)
+}</span>
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>

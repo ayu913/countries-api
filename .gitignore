@@ -1,0 +1,16 @@
+# Binaries
+/bin/
+/bin/*
+
+# Test & coverage
+coverage.out
+*.test
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
